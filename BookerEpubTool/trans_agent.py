@@ -154,24 +154,22 @@ class TranslatorAgent:
         return res
 
     def translate_body(self, text: str, terms: Optional[List[Term]] = None) -> str:
-        term_block = ''
-        if terms:
-            lines = '\n'.join(
-                f'-   {t.source} → {t.target}' for t in terms
-            )
-            term_block = render_prompt(TERM_BLOCK_TMPL, terms=lines)
         cache_fname = path.join(
             self.asset_dir,
             'trans_' + gen_objs_md5(text, terms or []) + '.md'
         )
         r = read_text(cache_fname)
         if r: return r
+        
+        terms_str = '\n'.join(
+            f'-   {t.source} → {t.target}' for t in terms
+        ) if terms else '（无）'    
         ques = render_prompt(
             TRANS_BODY_PMT,
             text=text,
             lang_in=self.args.language_input,
             lang_out=self.args.language_output,
-            term_block=term_block,
+            terms=terms_str,
         )
         res = self.llm.ask_chatgpt_retry(
             ques, self.args.model, self.args,
