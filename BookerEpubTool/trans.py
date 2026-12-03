@@ -64,6 +64,7 @@ class TransDispatcher:
         self.pool = ThreadPoolExecutor(self.args.page_threads)
         self.hdls = []
         self.paths = self.agent.resolve_paths(args)
+        self.terms = None
 
     def run(self):
         args = self.args
@@ -89,6 +90,9 @@ class TransDispatcher:
         html = self._convert_html()
         md = self._convert_md(html=html)
         self._export_images()
+        chunks = self._load_chunks(md=md)
+        if self.args.term_consist:
+            self.terms = self._build_term_table(chunks)
         chunks = self._format_translate(md=md)
         md = self._fix_toc(chunks, meta)
         chs = self._split_chapters(md=md)
@@ -153,8 +157,47 @@ class TransDispatcher:
         if not chunk.fmt:
             chunk.fmt = self.agent.format_text(chunk.raw)
         if not chunk.trans:
-            chunk.trans = fmt_zh(self.agent.translate_body(chunk.fmt))
+            chunk.trans = fmt_zh(
+                self.agent.translate_body(chunk.fmt, self.terms)
+            )
 
+    def _load_chunks(self, md):
+        chunk_fname = self.paths['chunk_fname']
+        chunks = read_yaml_model(chunk_fname, List[Chunk])
+        if not chunks:
+            groups = group_chunks(split_md_lines(md))
+            chunks = [Chunk(raw=c) for c in groups]
+            write_yaml_model(chunk_fname, chunks)
+        return chunks
+
+    def _extract_terms(self, chunk: Chunk):
+        return self.agent.extract_terms(chunk.fmt or chunk.raw)
+
+    def _build_term_table(self, chunks: List[Chunk]) -> List[Term]:
+        logger.info('[4] 提取并统一术语')
+        table_fname = path.join(self.asset_dir, 'terms.yaml')
+        terms = read_yaml_model(table_fname, List[Term])
+        if terms is not None:
+            return terms
+
+        merged: Dict[str, str] = {}
+        for c in chunks:
+            if not (c.fmt or c.raw):
+                continue
+            h = self.pool.submit(self._extract_terms, c)
+            self.hdls.append(h)
+            if len(self.hdls) > self.args.page_threads:
+                self._collect_hdls(
+                    lambda r: merged.update({t.source: t.target for t in r})
+                )
+        self._collect_hdls(
+            lambda r: merged.update({t.source: t.target for t in r})
+        )
+
+        terms = [Term(source=s, target=t) for s, t in merged.items()]
+        write_yaml_model(table_fname, terms)
+        logger.info('[4] 术语表共 %d 条', len(terms))
+        return terms
 
     def _collect_hdls(self, res_callback:Optional[Callable]=None):
         for h in self.hdls:
@@ -165,11 +208,7 @@ class TransDispatcher:
     def _format_translate(self, md):
         logger.info('[4] 排版和翻译')
         chunk_fname = self.paths['chunk_fname']
-        chunks = read_yaml_model(chunk_fname, List[Chunk])
-        if not chunks:
-            groups = group_chunks(split_md_lines(md))
-            chunks = [Chunk(raw=c) for c in groups]
-            write_yaml_model(chunk_fname, chunks)
+        chunks = self._load_chunks(md)
 
         save_step = max(min(len(chunks) // 5, 100), 1)
         for i, c in enumerate(tqdm.tqdm(chunks)):
@@ -342,6 +381,7 @@ def reg_subparser(subparsers):
     trans_parser.add_argument("-lo", "--language-output", default='中文', help="目标语言")
     trans_parser.add_argument("--split", action='store_true', help="是否拆分中文")
     trans_parser.add_argument("--clean", action='store_true', help="是否清理标题")
+    trans_parser.add_argument("-tc", "--term-consist", action='store_true', help="是否启用术语一致性")
     trans_parser.add_argument("-sl", "--split-limit", type=int, default=3000, help="划分章节的分块大小上限")
     trans_parser.add_argument("-so", "--split-overlap", type=int, default=50, help="划分章节的分块重叠大小")
     trans_parser.set_defaults(func=trans)

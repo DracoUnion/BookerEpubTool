@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator, parse_obj_as
+from pydantic import BaseModel, Field, field_validator, parse_obj_as
 from typing import *
 
 class Meta(BaseModel):
@@ -27,6 +27,13 @@ class TocTextChange(BaseModel):
     before: str
     after: str
 
-class TocChanges(BaseModel): 
+class TocChanges(BaseModel):
     level_changes: List[TocLevelChange]
     text_changes: List[TocTextChange]
+
+class Term(BaseModel):
+    source: str = Field(..., description='源语言中的术语原文')
+    target: str = Field(..., description='术语在目标语言中的统一译法')
+
+class ChunkTerms(BaseModel):
+    terms: List[Term] = Field(default_factory=list, description='该分块中提取的术语对照')

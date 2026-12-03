@@ -128,10 +128,41 @@ class TranslatorAgent:
         write_text(cache_fname, res)
         return res
 
-    def translate_body(self, text: str) -> str:
+    def extract_terms(self, text: str) -> List[Term]:
         cache_fname = path.join(
             self.asset_dir,
-            'trans_' + gen_objs_md5(text) + '.md'
+            'trm_' + gen_objs_md5(text) + '.yaml'
+        )
+        r = read_yaml_model(cache_fname, ChunkTerms)
+        if r is not None:
+            return r.terms
+        ques = render_prompt(
+            TERM_EXTRACT_PMT,
+            text=text,
+            lang_in=self.args.language_input,
+            lang_out=self.args.language_output,
+        )
+        parse_output = lambda s: parse_obj_as(
+            List[Term],
+            json.loads(ext_code_block(s)),
+        )
+        res = self.llm.ask_chatgpt_retry(
+            ques, self.args.model, self.args,
+            parse_output,
+        )
+        write_yaml_model(cache_fname, ChunkTerms(terms=res))
+        return res
+
+    def translate_body(self, text: str, terms: Optional[List[Term]] = None) -> str:
+        term_block = ''
+        if terms:
+            lines = '\n'.join(
+                f'-   {t.source} → {t.target}' for t in terms
+            )
+            term_block = render_prompt(TERM_BLOCK_TMPL, terms=lines)
+        cache_fname = path.join(
+            self.asset_dir,
+            'trans_' + gen_objs_md5(text, terms or []) + '.md'
         )
         r = read_text(cache_fname)
         if r: return r
@@ -140,6 +171,7 @@ class TranslatorAgent:
             text=text,
             lang_in=self.args.language_input,
             lang_out=self.args.language_output,
+            term_block=term_block,
         )
         res = self.llm.ask_chatgpt_retry(
             ques, self.args.model, self.args,
