@@ -102,7 +102,12 @@ class TranslatorAgent:
         )
         r = read_text(cache_fname)
         if r: return r
-        ques = render_prompt(TRANS_TITLE_PMT, text=text)
+        ques = render_prompt(
+            TRANS_TITLE_PMT,
+            text=text,
+            lang_in=self.args.language_input,
+            lang_out=self.args.language_output,
+        )
         res = self.llm.ask_chatgpt_retry(ques, self.args.model, self.args)
         res = res.strip()
         write_text(cache_fname, res)
@@ -130,7 +135,12 @@ class TranslatorAgent:
         )
         r = read_text(cache_fname)
         if r: return r
-        ques = render_prompt(TRANS_BODY_PMT, text=text)
+        ques = render_prompt(
+            TRANS_BODY_PMT,
+            text=text,
+            lang_in=self.args.language_input,
+            lang_out=self.args.language_output,
+        )
         res = self.llm.ask_chatgpt_retry(
             ques, self.args.model, self.args,
             parse_output=ext_cont_block,
