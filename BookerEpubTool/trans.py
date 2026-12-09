@@ -175,8 +175,8 @@ class TransDispatcher:
 
     def _build_term_table(self, chunks: List[Chunk]) -> List[Term]:
         logger.info('[4] 提取并统一术语')
-        table_fname = path.join(self.asset_dir, 'terms.yaml')
-        terms = read_yaml_model(table_fname, List[Term])
+        term_fname = self.paths['term_fname']
+        terms = read_yaml_model(term_fname, List[Term])
         if terms is not None:
             return terms
 
@@ -195,7 +195,7 @@ class TransDispatcher:
         )
 
         terms = [Term(source=s, target=t) for s, t in merged.items()]
-        write_yaml_model(table_fname, terms)
+        write_yaml_model(term_fname, terms)
         logger.info('[4] 术语表共 %d 条', len(terms))
         return terms
 
