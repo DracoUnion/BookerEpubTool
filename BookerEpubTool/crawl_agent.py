@@ -111,7 +111,7 @@ class CrawlAgent:
         ques = render_prompt(EXTRACT_TOC_PMT, anchors=lines)
         parse_output = lambda s: self._parse_list(s, TocItem)
         res: List[TocItem] = self.llm.ask_chatgpt_retry(
-            ques, self.args.model, self.args, parse_output,
+            ques, self.args.oai_model, self.args, parse_output,
         )
         res = self._norm_toc(res)
         write_yaml_model(cache_fname, res)
@@ -148,7 +148,7 @@ class CrawlAgent:
         ques = render_prompt(EXTRACT_ARTICLE_PMT, html=html)
         parse_output = lambda s: self._parse_obj(s, ArticleResult)
         res: ArticleResult = self.llm.ask_chatgpt_retry(
-            ques, self.args.model, self.args, parse_output,
+            ques, self.args.oai_model, self.args, parse_output,
         )
         if not self.args.no_check_blank and \
            (res.title == '' or res.content == ''):
@@ -183,7 +183,7 @@ class CrawlAgent:
         if r: return r
         ques = render_prompt(TRANS_HTML_PMT, text=text)
         res = self.llm.ask_chatgpt_retry(
-            ques, self.args.model, self.args,
+            ques, self.args.oai_model, self.args,
             parse_output=ext_cont_block,
         )
         write_text(cache_fname, res)

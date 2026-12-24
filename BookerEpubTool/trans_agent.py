@@ -109,7 +109,7 @@ class TranslatorAgent:
             lang_in=self.args.language_input,
             lang_out=self.args.language_output,
         )
-        res = self.llm.ask_chatgpt_retry(ques, self.args.model, self.args)
+        res = self.llm.ask_chatgpt_retry(ques, self.args.oai_model, self.args)
         res = res.strip()
         write_text(cache_fname, res)
         return res
@@ -123,7 +123,7 @@ class TranslatorAgent:
         if r: return r
         ques = render_prompt(FMT_PMT, text=text)
         res = self.llm.ask_chatgpt_retry(
-            ques, self.args.model, self.args,
+            ques, self.args.oai_model, self.args,
             parse_output=ext_cont_block,
         )
         write_text(cache_fname, res)
@@ -148,7 +148,7 @@ class TranslatorAgent:
             json.loads(ext_code_block(s)),
         )
         res = self.llm.ask_chatgpt_retry(
-            ques, self.args.model, self.args,
+            ques, self.args.oai_model, self.args,
             parse_output,
         )
         write_yaml_model(cache_fname, ChunkTerms(terms=res))
@@ -173,7 +173,7 @@ class TranslatorAgent:
             terms=terms_str,
         )
         res = self.llm.ask_chatgpt_retry(
-            ques, self.args.model, self.args,
+            ques, self.args.oai_model, self.args,
             parse_output=ext_cont_block,
         )
         write_text(cache_fname, res)
@@ -192,7 +192,7 @@ class TranslatorAgent:
             **json_repair.loads(ext_code_block(ans))
         )
         res = self.llm.ask_chatgpt_retry(
-            ques, self.args.model, self.args,
+            ques, self.args.oai_model, self.args,
             parse_output,
         )
         write_yaml_model(cache_fname, res)
@@ -212,7 +212,7 @@ class TranslatorAgent:
             json.loads(ext_code_block(s)),
         )
         res = self.llm.ask_chatgpt_retry(
-            ques, self.args.model, self.args,
+            ques, self.args.oai_model, self.args,
             parse_output=parse_output,
         )
         write_yaml_model(cache_fname, res)
